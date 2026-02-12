@@ -57,44 +57,53 @@ namespace cs2_rockthevote
         {
             return $"{Localizer[prefix]} {Localizer[key, values]}";
         }
+
         public override void Load(bool hotReload)
         {
             _dependencyManager.OnPluginLoad(this);
             RegisterListener<OnMapStart>(_dependencyManager.OnMapStart);
+            AddCommandListener("say", OnChatCommand);
+            AddCommandListener("say_team", OnChatCommand);
         }
 
-        [GameEventHandler(HookMode.Post)]
-        public HookResult OnChat(EventPlayerChat @event, GameEventInfo info)
+        public override void Unload(bool hotReload)
         {
-            var player = Utilities.GetPlayerFromUserid(@event.Userid);
-            if (player is not null)
+            RemoveCommandListener("say", OnChatCommand);
+            RemoveCommandListener("say_team", OnChatCommand);
+        }
+
+        private HookResult OnChatCommand(CCSPlayerController? player, CommandInfo command)
+        {
+            if (player is null)
+                return HookResult.Continue;
+
+            var text = command.GetArg(1).Trim().Trim('"').ToLowerInvariant();
+            if (string.IsNullOrWhiteSpace(text))
+                return HookResult.Continue;
+
+            if (text == "rtv")
             {
-                var text = @event.Text.Trim().ToLower();
-                if (text == "rtv")
-                {
-                    _rtvManager.CommandHandler(player);
-                }
-                else if (text.StartsWith("nominate"))
-                {
-                    var split = text.Split("nominate");
-                    var map = split.Length > 1 ? split[1].Trim() : "";
-                    _nominationManager.CommandHandler(player, map);
-                }
-                else if (text.StartsWith("votemap"))
-                {
-                    var split = text.Split("votemap");
-                    var map = split.Length > 1 ? split[1].Trim() : "";
-                    _votemapManager.CommandHandler(player, map);
-                }
-                else if (text.StartsWith("timeleft"))
-                {
-                    _timeLeft.CommandHandler(player);
-                }
-                else if (text.StartsWith("nextmap"))
-                {
-                    _nextMap.CommandHandler(player);
-                }
+                _rtvManager.CommandHandler(player);
             }
+            else if (text.StartsWith("nominate"))
+            {
+                var map = text.Length > "nominate".Length ? text["nominate".Length..].Trim() : string.Empty;
+                _nominationManager.CommandHandler(player, map);
+            }
+            else if (text.StartsWith("votemap"))
+            {
+                var map = text.Length > "votemap".Length ? text["votemap".Length..].Trim() : string.Empty;
+                _votemapManager.CommandHandler(player, map);
+            }
+            else if (text == "timeleft")
+            {
+                _timeLeft.CommandHandler(player);
+            }
+            else if (text == "nextmap")
+            {
+                _nextMap.CommandHandler(player);
+            }
+
             return HookResult.Continue;
         }
 
